@@ -1,4 +1,4 @@
-# yingx sources · jingpai / flixflop / dandanzan / freeok（试用）
+# yingx sources · jingpai / flixflop / dandanzan / freeok / bilibili（试用）
 
 `jinpai.js` 参考所提供样品的 `type: 3` 模块接口，实现首页推荐、电影/电视剧/综艺/动漫/短剧分类、分页、中文搜索、详情、选集与匿名播放。
 
@@ -8,11 +8,15 @@
 
 订阅地址：`https://raw.githubusercontent.com/Nshandeshu/yingx-sources/main/tvbox.json`
 
-在影匣中添加上述订阅地址，选择“jingpai · 试用”、“flixflop · 试用”、“dandanzan · 试用”或“freeok · 试用”。配置已使用脚本的完整 HTTPS 地址。
+在影匣中添加上述订阅地址，选择“jingpai · 试用”、“flixflop · 试用”、“dandanzan · 试用”、“freeok · 试用”或“bilibili · 试用”。配置已使用脚本的完整 HTTPS 地址。
 
 如另行托管，将 `tvbox.json` 中的 `api` 改为新位置的 `jinpai.js` 完整 HTTPS 地址，再导入新的 JSON 地址。
 
-这份 JSON 包含 jingpai、flixflop、dandanzan 和 freeok。需要与现有订阅合并时，将其中站点对象添加到原配置的 `sites` 数组即可。
+这份 JSON 包含 jingpai、flixflop、dandanzan、freeok 和 bilibili。需要与现有订阅合并时，将其中站点对象添加到原配置的 `sites` 数组即可。
+
+`bilibili.js` 接入 B 站公开 UGC 视频，支持热门、全站榜和八个分区榜，中文搜索及分页、分 P、合集和 DASH 音视频。排行榜每次获取榜单后按 20 条分页，热门与搜索使用接口分页。参考用户提供的 beefreely 3.0.2 脚本的播放参数，使用 WBI 签名和网站分配的游客 Cookie；不依赖浏览器 DOM、油猴或额外 JS 库。请求最高普通 1080P，实际只提供服务器返回的音视频流；当前联网样例游客返回 480P，不能保证免登录 1080P。付费番剧、评论、直播和网页弹窗功能未接入。运行 `node verify-bilibili.mjs` 验证分类、搜索、多 P 及视频和音频初始化数据。影匣需支持示例内置源所用的 `dash` 返回格式，实际画面、声音和拖动仍需 App 测试。
+
+bilibili 游客搜索可能返回 `v_voucher` 验证要求。验证中同一查询曾成功返回分页结果，也曾触发验证；源遇到此响应会明确提示稍后再试，不将其当作空结果。此限制来自网站，游客模式无法保证持续可搜索。
 
 `freeok.js` 使用 FreeOK 的目录、四分类、分页、中文搜索和影片资料，通过详情页提供的 qinghe 链接获取备用选集。仅提供已适配的直连 HLS 和公开分享页线路，不含需要外部解析的腾讯、优酷等线路。没有 qinghe 链接或直连备用线路的影片会提示换片或换源，因此不能保证目录中的每部影片可播。FreeOK 当前 HTTPS 证书过期，目录暂使用 `http://freeok.day`，内容传输不加密；qinghe 页面和视频链接使用 HTTPS。播放时重新获取链接。运行 `node verify-freeok.mjs` 验证此源。
 
