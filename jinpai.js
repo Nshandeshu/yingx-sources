@@ -4,7 +4,7 @@ const REFERER = 'https://www.vv3nwjk.com/';
 const KEY = 'cb808529bae6b6be45ecfab29a4889bc';
 const ID = /^\d{1,20}$/;
 const TYPES = [['1', '电影'], ['2', '电视剧'], ['3', '综艺'], ['4', '动漫'], ['88', '短剧']];
-let deviceId = 'yingxia-' + Date.now().toString(36) + Math.random().toString(36).slice(2);
+let deviceId = 'yingx-' + Date.now().toString(36) + Math.random().toString(36).slice(2);
 
 // 自包含 MD5 / SHA-1，无需 Node、浏览器或额外远程依赖。
 function digest(text, md5) {

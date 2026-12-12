@@ -1,4 +1,4 @@
-# 金牌影院影匣源（试用）
+# jingpai · yingx 源（试用）
 
 `jinpai.js` 参考所提供样品的 `type: 3` 模块接口，实现首页推荐、电影/电视剧/综艺/动漫/短剧分类、分页、中文搜索、详情、选集与匿名播放。
 
@@ -6,13 +6,13 @@
 
 ## 导入与托管
 
-订阅地址：`https://raw.githubusercontent.com/Nshandeshu/yingxia-sources/main/tvbox.json`
+订阅地址：`https://raw.githubusercontent.com/Nshandeshu/yingx-sources/main/tvbox.json`
 
-在影匣中添加上述订阅地址，选择“金牌影院 · 试用”。配置已使用脚本的完整 HTTPS 地址。
+在影匣中添加上述订阅地址，选择“jingpai · 试用”。配置已使用脚本的完整 HTTPS 地址。
 
 如另行托管，将 `tvbox.json` 中的 `api` 改为新位置的 `jinpai.js` 完整 HTTPS 地址，再导入新的 JSON 地址。
 
-这份 JSON 只有金牌影院一个站点。需要与现有订阅合并时，将其中站点对象添加到原配置的 `sites` 数组即可。
+这份 JSON 只有 jingpai 一个站点。需要与现有订阅合并时，将其中站点对象添加到原配置的 `sites` 数组即可。
 
 ## 验证
 
