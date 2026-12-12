@@ -1,4 +1,4 @@
-# yingx sources · jingpai / flixflop / dandanzan（试用）
+# yingx sources · jingpai / flixflop / dandanzan / freeok（试用）
 
 `jinpai.js` 参考所提供样品的 `type: 3` 模块接口，实现首页推荐、电影/电视剧/综艺/动漫/短剧分类、分页、中文搜索、详情、选集与匿名播放。
 
@@ -8,11 +8,13 @@
 
 订阅地址：`https://raw.githubusercontent.com/Nshandeshu/yingx-sources/main/tvbox.json`
 
-在影匣中添加上述订阅地址，选择“jingpai · 试用”、“flixflop · 试用”或“dandanzan · 试用”。配置已使用脚本的完整 HTTPS 地址。
+在影匣中添加上述订阅地址，选择“jingpai · 试用”、“flixflop · 试用”、“dandanzan · 试用”或“freeok · 试用”。配置已使用脚本的完整 HTTPS 地址。
 
 如另行托管，将 `tvbox.json` 中的 `api` 改为新位置的 `jinpai.js` 完整 HTTPS 地址，再导入新的 JSON 地址。
 
-这份 JSON 包含 jingpai、flixflop 和 dandanzan。需要与现有订阅合并时，将其中站点对象添加到原配置的 `sites` 数组即可。
+这份 JSON 包含 jingpai、flixflop、dandanzan 和 freeok。需要与现有订阅合并时，将其中站点对象添加到原配置的 `sites` 数组即可。
+
+`freeok.js` 使用 FreeOK 的目录、四分类、分页、中文搜索和影片资料，通过详情页提供的 qinghe 链接获取备用选集。仅提供已适配的直连 HLS 和公开分享页线路，不含需要外部解析的腾讯、优酷等线路。没有 qinghe 链接或直连备用线路的影片会提示换片或换源，因此不能保证目录中的每部影片可播。FreeOK 当前 HTTPS 证书过期，目录暂使用 `http://freeok.day`，内容传输不加密；qinghe 页面和视频链接使用 HTTPS。播放时重新获取链接。运行 `node verify-freeok.mjs` 验证此源。
 
 `dandanzan.js` 读取 `dandanzan.net` 的公开页面及匿名选集接口，支持电影、电视剧、综艺、动漫、中文搜索及播放。选集按正序显示，点击播放时重新获取地址。当前分类及搜索页面未提供翻页链接，按单页结果返回。每集使用接口返回的首个 HTTPS 视频地址。运行 `node verify-dandanzan.mjs` 验证此源。
 

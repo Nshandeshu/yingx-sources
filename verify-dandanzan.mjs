@@ -59,5 +59,5 @@ console.log('PASS movie resolve, HLS manifest and first segment');
 assert.throws(() => s.detail('/../x'));
 assert.throws(() => s.play('', '/dianying/202417253.html|../../x'));
 const config = JSON.parse(fs.readFileSync(new URL('./tvbox.json', import.meta.url), 'utf8'));
-assert.equal(config.sites.length, 3);
-console.log('PASS invalid identifiers and three-source subscription');
+assert.ok(['jinpai', 'flixflop', 'dandanzan'].every(key => config.sites.some(s => s.key === key)));
+console.log('PASS invalid identifiers and existing subscription sources');
