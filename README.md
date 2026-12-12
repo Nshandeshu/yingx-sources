@@ -1,4 +1,4 @@
-# yingx sources · jingpai / flixflop（试用）
+# yingx sources · jingpai / flixflop / dandanzan（试用）
 
 `jinpai.js` 参考所提供样品的 `type: 3` 模块接口，实现首页推荐、电影/电视剧/综艺/动漫/短剧分类、分页、中文搜索、详情、选集与匿名播放。
 
@@ -8,11 +8,13 @@
 
 订阅地址：`https://raw.githubusercontent.com/Nshandeshu/yingx-sources/main/tvbox.json`
 
-在影匣中添加上述订阅地址，选择“jingpai · 试用”或“flixflop · 试用”。配置已使用脚本的完整 HTTPS 地址。
+在影匣中添加上述订阅地址，选择“jingpai · 试用”、“flixflop · 试用”或“dandanzan · 试用”。配置已使用脚本的完整 HTTPS 地址。
 
 如另行托管，将 `tvbox.json` 中的 `api` 改为新位置的 `jinpai.js` 完整 HTTPS 地址，再导入新的 JSON 地址。
 
-这份 JSON 包含 jingpai 和 flixflop。需要与现有订阅合并时，将其中站点对象添加到原配置的 `sites` 数组即可。
+这份 JSON 包含 jingpai、flixflop 和 dandanzan。需要与现有订阅合并时，将其中站点对象添加到原配置的 `sites` 数组即可。
+
+`dandanzan.js` 读取 `dandanzan.net` 的公开页面及匿名选集接口，支持电影、电视剧、综艺、动漫、中文搜索及播放。选集按正序显示，点击播放时重新获取地址。当前分类及搜索页面未提供翻页链接，按单页结果返回。每集使用接口返回的首个 HTTPS 视频地址。运行 `node verify-dandanzan.mjs` 验证此源。
 
 `flixflop.js` 使用 flixflop 网站公开的匿名接口，支持七个分类、分类分页、中文搜索、详情及多线路选集。搜索返回网站的单组结果。部分视频线路可能失效或存在地区/网络限制，可在播放页切换线路。运行 `node verify-flixflop.mjs` 验证此源。
 
