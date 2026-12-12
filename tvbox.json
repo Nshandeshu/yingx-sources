@@ -1,0 +1,13 @@
+{
+  "sites": [
+    {
+      "key": "jinpai",
+      "name": "金牌影院 · 试用",
+      "type": 3,
+      "api": "https://raw.githubusercontent.com/Nshandeshu/yingxia-sources/main/jinpai.js",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0
+    }
+  ]
+}
