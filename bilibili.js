@@ -3,6 +3,14 @@ const API = 'https://api.bilibili.com';
 const HEADERS = { 'User-Agent': 'Mozilla/5.0', Referer: 'https://www.bilibili.com/' };
 const TYPES = [['popular', '热门'], ['0', '全站榜'], ['1', '动画'], ['3', '音乐'], ['4', '游戏'], ['36', '知识'], ['188', '科技'], ['160', '生活'], ['211', '美食'], ['5', '娱乐']];
 const MIXIN = [46,47,18,2,53,8,23,32,15,50,10,31,58,3,45,35,27,43,5,49,33,9,42,19,29,28,14,39,12,38,41,13,37,48,7,16,24,55,40,61,26,17,0,1,60,51,30,4,22,25,54,21,56,59,6,63,57,62,11,36,20,34,44,52];
+// beefreely preserves the web player's dm_* fields before changing qn/try_look.
+// All four fields are needed for anonymous HD; no browser session is required.
+const PLAYER_DEVICE = {
+  dm_img_str: 'V2ViR0wgMS4wIChPcGVuR0wgRVMgMi4wIENocm9taXVtKQ',
+  dm_cover_img_str: 'V2ViR0wgUmVuZGVyZXJHb29nbGUgSW5jLg',
+  dm_img_list: '[]',
+  dm_img_inter: '{"ds":[],"wh":[0,0,0],"of":[0,0,0]}'
+};
 let cookie = '', mixinKey = '', mixinAt = 0;
 function md5(text) {
   const bytes = [], encoded = encodeURIComponent(text);
@@ -35,15 +43,15 @@ function md5(text) {
   }
   return state.map(v => [0,1,2,3].map(i => ((v >>> (i*8)) & 255).toString(16).padStart(2,'0')).join('')).join('');
 }
-function json(path) {
-  const r = globalThis.req(API + path, { headers: { ...HEADERS, ...(cookie ? { Cookie: cookie } : {}) }, timeout: 15000 });
+function json(path, anonymous = false) {
+  const r = globalThis.req(API + path, { headers: { ...HEADERS, ...(anonymous ? { Cookie: '' } : cookie ? { Cookie: cookie } : {}) }, timeout: 15000 });
   if (r.code !== 200 || !r.content) throw new Error('bilibili：请求失败（HTTP ' + r.code + '），请稍后再试');
   let data;
   try { data = JSON.parse(r.content); } catch { throw new Error('bilibili：接口未返回 JSON'); }
   return data;
 }
-function data(path) {
-  const r = json(path);
+function data(path, anonymous = false) {
+  const r = json(path, anonymous);
   if (r.code !== 0 || r.data == null) throw new Error('bilibili：' + (r.message || '接口数据异常') + '（' + r.code + '）');
   if (r.data.v_voucher) throw new Error('bilibili：请求需要网站验证，请稍后再试');
   return r.data;
@@ -72,9 +80,36 @@ const label = v => clean(v).replace(/[$#]/g,' ');
 const picture = u => String(u || '').replace(/^\/\//,'https://').replace(/^http:/,'https:');
 const pageNumber = pg => Math.max(1, parseInt(pg,10) || 1);
 const isBvid = v => /^BV[0-9A-Za-z]{10}$/.test(String(v));
-function card(v) { return { vod_id: v.bvid, vod_name: clean(v.title), vod_pic: picture(v.pic), vod_remarks: clean(v.owner?.name || v.author || '') }; }
+function card(v) { return { vod_id: v.bvid, vod_name: clean(v.title), vod_pic: picture(v.pic), vod_remarks: clean(v.owner?.name || v.author || ''), vod_class: '全部评论,最新评论', vod_tag_ids: '全部评论:comments_'+v.bvid+'_3,最新评论:comments_'+v.bvid+'_2' }; }
 function list(items) { return (items || []).filter(v => isBvid(v.bvid) && clean(v.title)).map(card); }
+function commentCard(r, aid) {
+  const text = String(r.content?.message || '');
+  const name = String(r.member?.uname || '匿名用户');
+  const root = String(r.root || r.rpid);
+  const count = Number(r.rcount) || 0;
+  const content = name + '\n' + text + '\n\n赞 ' + (Number(r.like)||0) + ' · 回复 ' + count;
+  const payload = { name, content, pic: picture(r.member?.avatar), aid: String(aid), root, count };
+  return { vod_id: 'comment_' + encodeURIComponent(JSON.stringify(payload)), vod_name: name + '：' + text, vod_pic: payload.pic, vod_content: content, vod_remarks: '赞 ' + (Number(r.like)||0) + ' · 回复 ' + count, ...(count ? { vod_class: '楼中楼', vod_tag_ids: '楼中楼:replies_'+aid+'_'+root } : {}) };
+}
+function comments(tid, pg) {
+  const p = pageNumber(pg);
+  const main = /^comments_(BV[0-9A-Za-z]{10})_([23])$/.exec(tid);
+  const child = /^replies_(\d{1,20})_(\d{1,20})$/.exec(tid);
+  if (main) {
+    const aid = data('/x/web-interface/view?bvid=' + main[1]).aid;
+    const d = data('/x/v2/reply/main?type=1&oid='+aid+'&mode='+main[2]+'&ps=20'+(p>1?'&next='+p:''), true);
+    const rows = [...(p===1 ? d.top_replies || [] : []), ...(d.replies || [])];
+    const seen = new Set();
+    return { list: rows.filter(r=>!seen.has(String(r.rpid)) && seen.add(String(r.rpid))).map(r=>commentCard(r,aid)), page:p, pagecount: d.cursor?.is_end || !rows.length ? p : p+1 };
+  }
+  if (child) {
+    const d = data('/x/v2/reply/reply?type=1&oid='+child[1]+'&root='+child[2]+'&pn='+p+'&ps=20', true);
+    return { list: (d.replies || []).map(r=>commentCard(r,child[1])), page:p, pagecount:Math.max(1,Math.ceil((Number(d.page?.count)||0)/20)) };
+  }
+  throw new Error('bilibili：无效评论编号');
+}
 function category(tid, pg) {
+  if (/^(comments_|replies_)/.test(String(tid))) return comments(String(tid),pg);
   const p = pageNumber(pg);
   if (!TYPES.some(t => t[0] === String(tid))) throw new Error('bilibili：无效分类');
   if (tid === 'popular') {
@@ -107,6 +142,11 @@ export default {
     return { list: list(d.result), page: p, pagecount: Number(d.numPages)||p, total: Number(d.numResults)||0, limit: Number(d.pagesize)||20 };
   },
   detail(value) {
+    if (String(value).startsWith('comment_')) {
+      const r = JSON.parse(decodeURIComponent(String(value).slice(8)));
+      if (!/^\d{1,20}$/.test(r.aid) || !/^\d{1,20}$/.test(r.root)) throw new Error('bilibili：无效评论编号');
+      return { list: [{ vod_id:value,vod_name:r.name,vod_pic:r.pic,vod_content:r.content,...(r.count ? { vod_class:'楼中楼',vod_tag_ids:'楼中楼:replies_'+r.aid+'_'+r.root } : {}) }] };
+    }
     if (!isBvid(value)) throw new Error('bilibili：无效 BV 编号');
     const d = data('/x/web-interface/view?bvid=' + value);
     const episode = (aid,cid,title) => /^\d+$/.test(String(aid)) && /^\d+$/.test(String(cid)) ? label(title) + '$' + aid + '_' + cid : '';
@@ -121,7 +161,7 @@ export default {
     if (!/^\d{1,20}_\d{1,20}$/.test(String(address))) throw new Error('bilibili：无效播放编号');
     const [avid,cid] = String(address).split('_');
     guest();
-    const d = data('/x/player/wbi/playurl?' + wbi({ avid,cid,qn:80,fnval:4048,fnver:0,try_look:1 }));
+    const d = data('/x/player/wbi/playurl?' + wbi({ avid,cid,qn:80,fnval:4048,fnver:0,try_look:1,...PLAYER_DEVICE }));
     if (Number(d.is_preview) === 1) throw new Error('bilibili：当前仅返回试看，请通过有权限的账号观看');
     const labels = Object.fromEntries((d.support_formats || []).map(f => [f.quality, f.new_description || f.display_desc]));
     const valid = v => v.urls.length && v.initialization && v.indexRange;
