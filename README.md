@@ -16,6 +16,8 @@
 
 `freeok.js` 使用 FreeOK 的目录、四分类、分页、中文搜索和影片资料，通过详情页提供的 qinghe 链接获取备用选集。仅提供已适配的直连 HLS 和公开分享页线路，不含需要外部解析的腾讯、优酷等线路。没有 qinghe 链接或直连备用线路的影片会提示换片或换源，因此不能保证目录中的每部影片可播。FreeOK 当前 HTTPS 证书过期，目录暂使用 `http://freeok.day`，内容传输不加密；qinghe 页面和视频链接使用 HTTPS。播放时重新获取链接。运行 `node verify-freeok.mjs` 验证此源。
 
+freeok 分享页支持 `dytt-cinema`、`dytt-film`、`dytt-tvs`、`dytt-cine`、`dytt-hot` 五个域名；遇到 HTTP 200 但内容为空的分享页，会尝试末尾带 `/` 的同一页面。验证覆盖电影直连、动漫分享页及三个新增域名的播放清单与首个分片。
+
 `dandanzan.js` 读取 `dandanzan.net` 的公开页面及匿名选集接口，支持电影、电视剧、综艺、动漫、中文搜索及播放。选集按正序显示，点击播放时重新获取地址。当前分类及搜索页面未提供翻页链接，按单页结果返回。每集使用接口返回的首个 HTTPS 视频地址。运行 `node verify-dandanzan.mjs` 验证此源。
 
 `flixflop.js` 使用 flixflop 网站公开的匿名接口，支持七个分类、分类分页、中文搜索、详情及多线路选集。搜索返回网站的单组结果。部分视频线路可能失效或存在地区/网络限制，可在播放页切换线路。运行 `node verify-flixflop.mjs` 验证此源。

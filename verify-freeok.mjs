@@ -20,6 +20,15 @@ const context = vm.createContext({ req });
 vm.runInContext(fs.readFileSync(new URL('./freeok.js', import.meta.url), 'utf8').replace('export default {', 'globalThis.source = {'), context);
 const s = context.source;
 s.init();
+const shareCases = [['156851', '交锋', 'tvs'], ['112620', '光阴之外', 'cine'], ['112362', '神墓年番', 'hot']];
+const shareTokens = shareCases.map(([id, title, domain]) => {
+  const detail = s.detail(id).list[0];
+  assert.equal(detail.vod_name, title);
+  const token = detail.vod_play_url.split('$$$')[0].split('#')[0].split('$')[1];
+  assert.ok(s.play('', token).url.startsWith('https://vip.dytt-' + domain + '.com/'));
+  console.log('PASS previously omitted share domain:', domain, title);
+  return token;
+});
 const firstPages = [];
 for (const t of s.home().class) {
   const p = s.category(t.type_id, 1);
@@ -46,7 +55,7 @@ const anime = s.detail('112753').list[0];
 assert.ok(anime.vod_play_url.startsWith('第01集$'));
 assert.ok(anime.vod_play_url.split('#').length > 100);
 console.log('PASS movie metadata, backup lines and anime episodes');
-const tokens = [movie.vod_play_url.split('$$$')[0].split('#')[0].split('$')[1], anime.vod_play_url.split('$$$')[0].split('#')[0].split('$')[1]];
+const tokens = [movie.vod_play_url.split('$$$')[0].split('#')[0].split('$')[1], anime.vod_play_url.split('$$$')[0].split('#')[0].split('$')[1], ...shareTokens];
 for (const token of tokens) {
   const play = s.play('', token);
   assert.equal(play.parse, 0);

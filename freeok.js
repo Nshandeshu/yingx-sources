@@ -3,15 +3,15 @@ const ORIGIN = 'http://freeok.day';
 const QINGHE = 'https://qh2.movie1080.online';
 const TYPES = [['1', '电影'], ['2', '连续剧'], ['3', '动漫'], ['4', '综艺']];
 const PLAY_PATH = /^\/vodplay\/\d{1,12}-\d{1,4}-\d{1,6}\.html$/;
-const SHARE = /^https:\/\/vip\.dytt-(?:cinema|film)\.com\/share\/[a-f0-9]{32}$/;
+const SHARE = /^https:\/\/vip\.dytt-(?:cinema|film|tvs|cine|hot)\.com\/share\/[a-f0-9]{32}$/;
 const UA = 'Mozilla/5.0';
 function text(v) {
   return String(v || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
 }
 const label = v => text(v).replace(/[$#]/g, ' ');
-function fetchText(url) {
+function fetchText(url, allowEmpty = false) {
   const r = globalThis.req(url, { headers: { 'User-Agent': UA }, timeout: 15000 });
-  if (r.code !== 200 || !r.content) throw new Error('freeok 请求失败（HTTP ' + r.code + '）');
+  if (r.code !== 200 || (!r.content && !allowEmpty)) throw new Error('freeok 请求失败（HTTP ' + r.code + '）');
   return r.content;
 }
 function absolute(url, origin) {
@@ -90,7 +90,9 @@ export default {
     let url = player(String(address)).url;
     if (!supported(url)) throw new Error('freeok：本集线路暂不支持直连');
     if (SHARE.test(url)) {
-      const html = fetchText(url), match = html.match(/const url\s*=\s*"(\/[^"\s]+\.m3u8\?[^"\s]+)"/);
+      // Some share URLs have an empty cached response; their slash form serves the page.
+      const html = fetchText(url, true) || fetchText(url + '/');
+      const match = html.match(/const url\s*=\s*"(\/[^"\s]+\.m3u8\?[^"\s]+)"/);
       if (!match) throw new Error('freeok：分享页未返回视频清单');
       url = url.match(/^https:\/\/[^/]+/)[0] + text(match[1]);
     }
