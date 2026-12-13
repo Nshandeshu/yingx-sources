@@ -8,7 +8,7 @@ let replyFailure = false;
 const context=vm.createContext({req(url,options) {
   requested.push(url);
   let data;
-  const reply={rpid:101,rcount:25,like:17,ctime:1700000000,member:{uname:'reader',avatar:'https://example.com/avatar.jpg'},content:{message:'A full comment\nwith another line'}};
+  const reply={rpid:101,rcount:25,like:17,ctime:1700000000,member:{uname:'reader',avatar:'https://example.com/avatar.jpg'},content:{message:'A full comment\nwith another line'},replies:[{rpid:301,member:{uname:'child'},content:{message:'Reply first line\nReply next line'},ctime:1700000000,like:2}]};
   if (url.includes('/reply/')) {
     if (replyFailure) throw new Error('comments offline');
     assert.equal(options.headers.Cookie,'');
@@ -39,7 +39,11 @@ assert.equal(entries.length,2,'video details need directly clickable comment lin
 assert.equal(entries[0].id,'comments_BV1234567890_3');
 assert.equal(entries[1].id,'comments_BV1234567890_2');
 assert.equal(detail.vod_play_url,'P1$1_11#P2$1_12');
-assert.ok(detail.vod_content.startsWith('Original description\n\n—— 评论预览 ——'));
+assert.ok(detail.vod_content.startsWith('【视频简介】\nOriginal description\n\u200b\n【评论预览 · 最热】'));
+assert.ok(detail.vod_content.includes('reader\nA full comment\nwith another line\n2023-11-14  ·  赞 17  ·  25 条回复'));
+assert.ok(detail.vod_content.includes('│ child：Reply first line\n│ Reply next line\n│ 2023-11-14  ·  赞 2'));
+assert.ok(!detail.vod_content.includes('回复 0'));
+assert.ok(!detail.vod_content.includes('────────'));
 assert.ok(detail.vod_content.includes('with another line'));
 assert.ok(detail.vod_content.includes('Comment 20'),'preview must include the entire API page, not a fixed 12-item limit');
 assert.equal(detail.vod_content.split('A full comment').length-1,1,'pinned comments must not be duplicated');

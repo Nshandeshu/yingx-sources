@@ -14,6 +14,8 @@ const PLAYER_DEVICE = {
 let cookie = '', mixinKey = '', mixinAt = 0;
 const commentPages = new Map();
 const COMMENT_STYLE = { type: 'rect', ratio: 2 };
+// HTMLText strips empty lines and leading spaces. A zero-width spacer survives its plain-text cleanup.
+const COMMENT_GAP = '\n\u200b\n';
 // A transparent cover removes oversized avatars; the client still reserves a short cover area.
 const COMMENT_COVER = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=';
 function md5(text) {
@@ -95,19 +97,33 @@ function uniqueComments(rows) {
   const seen = new Set();
   return rows.filter(r => !seen.has(String(r.rpid)) && seen.add(String(r.rpid)));
 }
-function commentText(r) {
+function commentMeta(r, includeReplies = true) {
   const date = r.ctime ? new Date(r.ctime * 1000).toISOString().slice(0,10) : '';
-  return String(r.member?.uname || '匿名用户') + (date ? ' · ' + date : '') + '\n' + String(r.content?.message || '') + '\n赞 ' + (Number(r.like)||0) + ' · 回复 ' + (Number(r.rcount)||0);
+  return [date, '赞 ' + (Number(r.like)||0), ...(includeReplies && Number(r.rcount)>0 ? [r.rcount + ' 条回复'] : [])].filter(Boolean).join('  ·  ');
+}
+function commentText(r) {
+  return String(r.member?.uname || '匿名用户') + '\n' + String(r.content?.message || '') + '\n' + commentMeta(r);
+}
+function previewThread(r) {
+  const replies = uniqueComments(r.replies || []);
+  const blocks = [commentText(r)];
+  for (const reply of replies) {
+    const text = String(reply.member?.uname || '匿名用户') + '：' + String(reply.content?.message || '') + '\n' + commentMeta(reply, false);
+    // Prefix every line: ordinary indentation is removed by the app.
+    blocks.push(text.split(/\r?\n/).map(line => '│ ' + line).join('\n'));
+  }
+  if (Number(r.rcount) > replies.length) blocks.push('│ 共 ' + r.rcount + ' 条回复 · 其余见评论全文页的“楼中楼”');
+  return blocks.join(COMMENT_GAP);
 }
 function commentPreview(aid) {
   try {
     const d = data('/x/v2/reply/main?type=1&oid='+aid+'&mode=3&ps=20', true, 5000);
     const rows = uniqueComments([...(d.top_replies || []), ...(d.replies || [])]);
-    const text = rows.map(r => commentText(r) + (r.replies?.length ? '\n' + uniqueComments(r.replies).map(reply => '↳ ' + commentText(reply)).join('\n\n') : '')).join('\n\n────────\n\n');
-    return '\n\n—— 评论预览 ——\n' + (text || '暂无公开评论') + '\n\n更多评论及楼中楼：点击标题下方“全部评论 / 最新评论”。';
+    const text = rows.map(previewThread).join(COMMENT_GAP + '\u200b\n');
+    return COMMENT_GAP + '【评论预览 · 最热】' + COMMENT_GAP + (text || '暂无公开评论') + COMMENT_GAP + '继续阅读：标题下方“全部评论 / 最新评论”。\n查看回复：点开目录中的评论，再进入“楼中楼”。';
   } catch {
     // An optional preview must never prevent video details or playback from opening.
-    return '\n\n—— 评论预览 ——\n评论暂未加载，可点击标题下方“全部评论 / 最新评论”重试。';
+    return COMMENT_GAP + '【评论预览 · 最热】' + COMMENT_GAP + '评论暂未加载，可点击标题下方“全部评论 / 最新评论”重试。';
   }
 }
 function commentCard(r, aid) {
@@ -197,7 +213,7 @@ export default {
     if (collection.length > 1) groups.push({ name: 'bilibili · ' + label(d.ugc_season.title || '合集'), episodes: collection.map(e => episode(e.aid,e.cid || e.pages?.[0]?.cid,e.title || e.aid)).filter(Boolean) });
     const available = groups.filter(g => g.episodes.length);
     if (!available.length) throw new Error('bilibili：未取得可播放分P');
-    return { list: [{ ...card(d), vod_content: clean(d.desc) + commentPreview(d.aid), vod_director:categoryLink('comments_'+d.bvid+'_3','全部评论')+categoryLink('comments_'+d.bvid+'_2','最新评论'), vod_actor: clean(d.owner?.name), vod_year: d.pubdate ? String(new Date(d.pubdate*1000).getFullYear()) : '', type_name: clean(d.tname), vod_play_from: available.map(g => g.name).join('$$$'), vod_play_url: available.map(g => g.episodes.join('#')).join('$$$') }] };
+    return { list: [{ ...card(d), vod_content: (clean(d.desc) ? '【视频简介】\n' + clean(d.desc) : '') + commentPreview(d.aid), vod_director:categoryLink('comments_'+d.bvid+'_3','全部评论')+categoryLink('comments_'+d.bvid+'_2','最新评论'), vod_actor: clean(d.owner?.name), vod_year: d.pubdate ? String(new Date(d.pubdate*1000).getFullYear()) : '', type_name: clean(d.tname), vod_play_from: available.map(g => g.name).join('$$$'), vod_play_url: available.map(g => g.episodes.join('#')).join('$$$') }] };
   },
   play(flag, address) {
     if (!/^\d{1,20}_\d{1,20}$/.test(String(address))) throw new Error('bilibili：无效播放编号');

@@ -45,7 +45,7 @@ const visible=s.homeVod().list;
 assert.ok(visible.length && visible.every(v=>/^BV/.test(v.vod_id)),'home must contain video cards only');
 const integrated=s.detail('BV1rpWjevEip').list[0];
 assert.ok(integrated.vod_director.includes('comments_BV1rpWjevEip_3'),'detail must expose a comment link');
-assert.ok(integrated.vod_content.includes('—— 评论预览 ——'));
+assert.ok(integrated.vod_content.includes('【评论预览 · 最热】'));
 assert.ok(!integrated.vod_content.includes('评论暂未加载'),'live detail preview must load');
 const mainComments=s.category('comments_BV1rpWjevEip_3',1);
 const moreComments=s.category('comments_BV1rpWjevEip_3',2);
