@@ -552,82 +552,14 @@ function space(tid, page) {
   const plain = retrying(() => api(`https://api.bilibili.com/x/series/recArchivesByKeywords?mid=${owner}&keywords=&ps=30&pn=${page}`, referer)).data || {};
   return { list: (plain.archives || []).filter((v) => v.bvid).map(archiveItem), more: page * 30 < Number((plain.page || {}).total || 0) };
 }
-// The built-in panel fetches its own comments. These folders use the ordinary
-// catalog routes so reading public threads does not depend on the panel.
-const discussionStore = store("bright_discussion");
-const recentVideos = () => discussionStore.json("recent") || [];
-function discussionFolder(id, title, cover, note) {
-  return { vod_id: id, vod_name: title, vod_pic: cover, vod_remarks: note, vod_tag: "folder" };
-}
-function videoDiscussion(video) {
-  return discussionFolder(`talk_${video.aid}_3_1_0`, video.title, video.cover, "最热 · 最新 · 楼中楼");
-}
-function rememberVideo(data) {
-  if (!data.aid || !data.title) return;
-  const video = { aid: String(data.aid), title: String(data.title), cover: pic(data.pic) };
+function hotComments(aid) {
   try {
-    const rest = recentVideos().filter(v => v.aid !== video.aid);
-    discussionStore.setJSON("recent", [video, ...rest.slice(0, 19)]);
-  } catch { /* Storage is optional for playback. */ }
-}
-function publicData(path) {
-  const response = globalThis.req("https://api.bilibili.com/x/" + path, {
-    headers: { "User-Agent": "Mozilla/5.0", Referer: "https://www.bilibili.com/", Cookie: "" },
-    cookies: false, timeout: 12000
-  });
-  if (response.code !== 200) throw new Error(`评论加载失败（HTTP ${response.code}）`);
-  const result = JSON.parse(response.content);
-  if (result.code !== 0 || !result.data || result.data.v_voucher) throw new Error(result.message && result.code ? result.message : "评论暂时不可用");
-  return result.data;
-}
-function discussionList(list) {
-  return { list, page: 1, pagecount: 1, style: { type: "rect", ratio: 2 } };
-}
-const readingPages = new Map();
-function discussion(id) {
-  if (id === "discussions") {
-    const videos = recentVideos();
-    if (!videos.length) return discussionList([{ vod_id: "discussion_help", vod_name: "请先打开视频，再回到全部评论", vod_remarks: "也可搜索“评论 BV号”" }]);
-    return discussionList(videos.map(videoDiscussion));
+    const data = api(`https://api.bilibili.com/x/v2/reply/main?type=1&oid=${aid}&mode=3&ps=12`).data || {};
+    const lines = (data.replies || []).slice(0, 12).map((r) => `${clean((r.member || {}).uname)}：${clean((r.content || {}).message).replace(/\s+/g, " ")}${r.like ? `  👍${r.like}` : ""}`);
+    return lines.length ? "\n\n—— 热门评论 ——\n" + lines.join("\n") : "";
+  } catch {
+    return "";
   }
-  const match = /^(talk|thread)_(\d{1,20})_(\d{1,20})_([1-9]\d{0,8})_(\d{1,20})$/.exec(id);
-  if (!match) throw new Error("评论地址无效");
-  const [, kind, aid, key, number, cursor] = match;
-  const page = Number(number), thread = kind === "thread";
-  if (!thread && !["2", "3"].includes(key)) throw new Error("评论排序无效");
-  const data = publicData(thread
-    ? `v2/reply/reply?type=1&oid=${aid}&root=${key}&pn=${page}&ps=20`
-    : `v2/reply/main?type=1&oid=${aid}&mode=${key}&ps=20` + (page > 1 ? `&next=${cursor}` : ""));
-  const pinned = !thread && page === 1 ? data.top_replies || [] : [];
-  const rows = data.replies || [];
-  const seen = new Set();
-  const comments = [...pinned, ...rows].filter(r => {
-    const rid = String(r.rpid_str || r.rpid);
-    if (seen.has(rid)) return false;
-    seen.add(rid);
-    return true;
-  });
-  const label = thread ? "楼中楼" : key === "3" ? "最热评论" : "最新评论";
-  const title = `${label} · 第 ${page} 页 · ${comments.length} 条`;
-  const cover = pic(comments[0]?.member?.avatar || recentVideos().find(v => v.aid === aid)?.cover);
-  const text = comments.map((r, i) => {
-    const meta = [r.ctime && new Date(r.ctime * 1000).toISOString().slice(0, 10), `赞 ${r.like || 0}`, r.rcount && `${r.rcount} 条回复`].filter(Boolean);
-    return `${i + 1} 【${r.member?.uname || "匿名用户"}】\n${r.content?.message || (r.content?.pictures?.length ? "[图片]" : "")}\n${meta.join(" · ")}`;
-  }).join("\n\u200b\n") || "暂无公开评论";
-  const article = { vod_id: "read_" + id, vod_name: title, vod_pic: cover, vod_content: text, vod_remarks: "点开简介阅读本页全文" };
-  if (readingPages.size >= 32) readingPages.delete(readingPages.keys().next().value);
-  readingPages.set(id, article);
-  const list = [article];
-  const next = String(data.cursor?.next ?? "");
-  const more = thread ? page * 20 < Number(data.page?.count) : !data.cursor?.is_end && /^\d+$/.test(next) && next !== cursor;
-  if (more && rows.length) list.push(discussionFolder(`${kind}_${aid}_${key}_${page + 1}_${thread ? 0 : next}`, "下一页", cover, `${label} · 第 ${page + 1} 页`));
-  if (!thread) {
-    list.push(discussionFolder(`talk_${aid}_${key === "3" ? 2 : 3}_1_0`, key === "3" ? "切换到最新" : "切换到最热", cover, "从第一页开始"));
-    comments.forEach((r, i) => {
-      if (Number(r.rcount) > 0) list.push(discussionFolder(`thread_${aid}_${r.rpid_str || r.rpid}_1_0`, `${i + 1} 【${r.member?.uname || "匿名用户"}】${r.content?.message || ""}`, pic(r.member?.avatar) || cover, `楼中楼 · ${r.rcount} 条回复`));
-    });
-  }
-  return discussionList(list);
 }
 var QUALITY = { 127: "8K", 126: "Dolby Vision", 125: "HDR", 120: "4K", 116: "1080P60", 112: "1080P+", 80: "1080P", 74: "720P60", 64: "720P", 32: "480P", 16: "360P" };
 var MEDIA_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Safari/605.1.15";
@@ -767,7 +699,7 @@ var spider = {
       own = [...MINE.map(([type_id, type_name]) => ({ type_id, type_name })), ...folders.map((f) => ({ type_id: "fav_" + f.id, type_name: "收藏·" + clean(f.title) }))];
     }
     return {
-      class: [...feeds.slice(0, 2), { type_id: "discussions", type_name: "全部评论" }, ...own, ...feeds.slice(2), ...classes, ...ZONES.map(([rid, type_name]) => ({ type_id: "rank_" + rid, type_name }))],
+      class: [...feeds.slice(0, 2), ...own, ...feeds.slice(2), ...classes, ...ZONES.map(([rid, type_name]) => ({ type_id: "rank_" + rid, type_name }))],
       filters
     };
   },
@@ -777,7 +709,6 @@ var spider = {
     return this.category("pgc_1", "1", false, {});
   },
   category(tid, pg, filter, extend = {}) {
-    if (tid === "discussions" || /^(talk|thread)_/.test(tid)) return discussion(tid);
     const page = parseInt(pg, 10) || 1;
     const pgc = PGC.find(([id]) => id === tid);
     if (pgc) {
@@ -794,11 +725,6 @@ var spider = {
     return { page, pagecount: found.pagecount, limit: found.list.length, total: found.list.length * found.pagecount, list: found.list };
   },
   detail(id) {
-    if (id === "discussion_help") return { list: [{ vod_id: id, vod_name: "全部评论", vod_content: "打开视频详情后，返回全部评论选择视频。也可以在源内搜索“评论 BV号”，例如“评论 BV1rpWjevEip”。" }] };
-    if (String(id).startsWith("read_")) {
-      const page = id.slice(5);
-      return { list: [readingPages.get(page) || discussion(page).list[0]] };
-    }
     if (String(id).startsWith("season_")) {
       const result = api("https://api.bilibili.com/pgc/view/web/season?season_id=" + id.slice(7)).result || {};
       let source = result.episodes || [];
@@ -820,7 +746,6 @@ var spider = {
     }
     ensureCookie();
     const data = api("https://api.bilibili.com/x/web-interface/view?bvid=" + encodeURIComponent(id)).data || {};
-    if (builtin) rememberVideo(data);
     const groups = [["B站", (data.pages || []).map((p) => `${part(p.part) || p.page}$${play(data.aid, p.cid)}`)]];
     const season = builtin ? data.ugc_season : null;
     if (season && season.sections) {
@@ -837,17 +762,12 @@ var spider = {
       vod_remarks: builtin ? [clock(data.duration), stat.view ? `${stat.view} 播放` : ""].filter(Boolean).join(" · ") : `${(data.pages || []).length}P`,
       // The UP主, linked to their space (`up_<mid>`).
       vod_director: data.owner && data.owner.mid ? creditLink("up_" + data.owner.mid, String(data.owner.name || data.owner.mid)) : "",
-      vod_content: String(data.desc || ""),
+      vod_content: String(data.desc || "") + (builtin && data.aid ? hotComments(data.aid) : ""),
       vod_play_from: groups.map((g) => g[0]).join("$$$"),
       vod_play_url: groups.map((g) => g[1].join("#")).join("$$$")
     }] };
   },
   search(wd, quick, pg) {
-    const lookup = /^评论\s*(BV[a-zA-Z0-9]{10})$/.exec(String(wd).trim());
-    if (lookup) {
-      const video = publicData("web-interface/view?bvid=" + lookup[1]);
-      return discussionList([videoDiscussion({ aid: video.aid, title: video.title, cover: pic(video.pic) })]);
-    }
     if (config) return { list: searchVideos(wd, 1).list };
     if (!builtin) return { list: searchSeasons(wd) };
     const page = parseInt(pg, 10) || 1;
