@@ -4,7 +4,7 @@
       "key": "builtin.bilibili",
       "name": "bilibili · 评论版",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/Nshandeshu/yingx-sources/main/bilibili.js?v=20261213-comment-tight",
+      "api": "https://raw.githubusercontent.com/Nshandeshu/yingx-sources/main/bilibili.js?v=20261213-search-fix",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 0,

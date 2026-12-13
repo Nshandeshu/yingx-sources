@@ -68,9 +68,9 @@ function guest() {
   if (!d.b_3) throw new Error('bilibili：未取得游客标识');
   cookie = [cookie, 'buvid3=' + d.b_3, d.b_4 ? 'buvid4=' + encodeURIComponent(d.b_4) : ''].filter(Boolean).join('; ');
 }
-function wbi(params) {
+function wbi(params, anonymous = false) {
   if (!mixinKey || Date.now() - mixinAt > 3600000) {
-    const d = json('/x/web-interface/nav').data?.wbi_img;
+    const d = json('/x/web-interface/nav', anonymous).data?.wbi_img;
     const name = u => String(u || '').split('/').pop().split('.')[0];
     const raw = name(d?.img_url) + name(d?.sub_url);
     if (raw.length !== 64) throw new Error('bilibili：未取得 WBI 签名参数');
@@ -80,6 +80,22 @@ function wbi(params) {
   const all = { ...params, wts: Math.floor(Date.now()/1000) };
   const query = Object.keys(all).sort().map(k => encodeURIComponent(k) + '=' + encodeURIComponent(String(all[k]).replace(/[!'()*]/g,''))).join('&');
   return query + '&w_rid=' + md5(query + mixinKey);
+}
+function searchPage(keyword, page) {
+  const params = { search_type: 'video', keyword, page };
+  function request(path) {
+    const d = data(path, true);
+    if (!Array.isArray(d.result)) throw new Error('bilibili：搜索接口未返回结果列表');
+    return d;
+  }
+  try {
+    // A visitor cookie can turn an otherwise public search into a v_voucher challenge.
+    return request('/x/web-interface/wbi/search/type?' + wbi(params, true));
+  } catch {
+    // The compatibility endpoint can remain available when WBI search is challenged.
+    const query = Object.keys(params).map(k => encodeURIComponent(k) + '=' + encodeURIComponent(params[k])).join('&');
+    return request('/x/web-interface/search/type?' + query);
+  }
 }
 const clean = v => String(v == null ? '' : v).replace(/<[^>]*>/g,'').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').trim();
 const label = v => clean(v).replace(/[$#]/g,' ');
@@ -195,8 +211,7 @@ export default {
   search(query, quick, pg) {
     const p = pageNumber(pg), keyword = String(query || '').trim();
     if (!keyword) return { list: [], page: p, pagecount: p };
-    guest();
-    const d = data('/x/web-interface/wbi/search/type?' + wbi({ search_type: 'video', keyword, page: p }));
+    const d = searchPage(keyword, p);
     return { list: list(d.result), page: p, pagecount: Number(d.numPages)||p, total: Number(d.numResults)||0, limit: Number(d.pagesize)||20 };
   },
   detail(value) {
