@@ -181,7 +181,7 @@ export default {
     if (collection.length > 1) groups.push({ name: 'bilibili · ' + label(d.ugc_season.title || '合集'), episodes: collection.map(e => episode(e.aid,e.cid || e.pages?.[0]?.cid,e.title || e.aid)).filter(Boolean) });
     const available = groups.filter(g => g.episodes.length);
     if (!available.length) throw new Error('bilibili：未取得可播放分P');
-    return { list: [{ ...card(d), vod_content: clean(d.desc), vod_director:categoryLink('comments_'+d.bvid+'_3','全部评论')+categoryLink('comments_'+d.bvid+'_2','最新评论'), vod_actor: clean(d.owner?.name), vod_year: d.pubdate ? String(new Date(d.pubdate*1000).getFullYear()) : '', type_name: clean(d.tname), vod_play_from: available.map(g => g.name).join('$$$'), vod_play_url: available.map(g => g.episodes.join('#')).join('$$$') }] };
+    return { list: [{ ...card(d), vod_content: '', vod_director:categoryLink('comments_'+d.bvid+'_3','全部评论')+categoryLink('comments_'+d.bvid+'_2','最新评论'), vod_actor: clean(d.owner?.name), vod_year: d.pubdate ? String(new Date(d.pubdate*1000).getFullYear()) : '', type_name: clean(d.tname), vod_play_from: available.map(g => g.name).join('$$$'), vod_play_url: available.map(g => g.episodes.join('#')).join('$$$') }] };
   },
   play(flag, address) {
     if (!/^\d{1,20}_\d{1,20}$/.test(String(address))) throw new Error('bilibili：无效播放编号');
