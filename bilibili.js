@@ -45,7 +45,7 @@ function md5(text) {
   return state.map(v => [0,1,2,3].map(i => ((v >>> (i*8)) & 255).toString(16).padStart(2,'0')).join('')).join('');
 }
 function json(path, anonymous = false) {
-  const r = globalThis.req(API + path, { headers: { ...HEADERS, ...(anonymous ? { Cookie: '' } : cookie ? { Cookie: cookie } : {}) }, timeout: 15000 });
+  const r = globalThis.req(API + path, { headers: { ...HEADERS, ...(anonymous ? { Cookie: '' } : cookie ? { Cookie: cookie } : {}) }, ...(anonymous ? { cookies: false } : {}), timeout: 15000 });
   if (r.code !== 200 || !r.content) throw new Error('bilibili：请求失败（HTTP ' + r.code + '），请稍后再试');
   let data;
   try { data = JSON.parse(r.content); } catch { throw new Error('bilibili：接口未返回 JSON'); }

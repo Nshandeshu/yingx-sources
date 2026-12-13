@@ -1,0 +1,15 @@
+{
+  "sites": [
+    {
+      "key": "bilibili.web-comments",
+      "name": "bilibili · 网页评论",
+      "type": 3,
+      "api": "https://raw.githubusercontent.com/Nshandeshu/yingx-sources/main/bilibili-comments.js?v=20261213-web-comments",
+      "catPawOpen": "/spider/bilibili-comments/3",
+      "searchable": 1,
+      "quickSearch": 0,
+      "filterable": 0,
+      "yingxia": { "tmdb": false }
+    }
+  ]
+}

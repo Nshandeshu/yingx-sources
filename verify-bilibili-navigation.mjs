@@ -10,6 +10,7 @@ const context=vm.createContext({req(url,options) {
   const reply={rpid:101,rcount:25,member:{uname:'reader'},content:{message:'A full comment\nwith another line'}};
   if (url.includes('/reply/')) {
     assert.equal(options.headers.Cookie,'');
+    assert.equal(options.cookies,false,'comment requests must disable the runtime cookie store');
     if (url.includes('/reply/reply')) data={replies:[{...reply,rcount:0,root:101}],page:{count:25}};
     else data={replies:[{...reply,rpid:url.includes('next=7')?102:101}],cursor:{next:7,is_end:url.includes('next=7')}};
   } else if (url.includes('/popular') || url.includes('/ranking')) data={list:[{bvid:'BV1234567890',title:'Video',pic:'https://example.com/p.jpg'}]};

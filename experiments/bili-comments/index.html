@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Bilibili 评论</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <span class="brand">bilibili <span>· 评论</span></span>
+      <form id="video-form">
+        <label class="sr-only" for="video-id">视频 BV 号或链接</label>
+        <input id="video-id" name="bvid" placeholder="输入 BV 号或视频链接" required>
+        <button type="submit">查看评论</button>
+      </form>
+      <h1 id="video-title">视频评论</h1>
+      <p class="hint">免登录阅读 · 点开回复查看楼中楼</p>
+    </header>
+    <section aria-label="视频评论">
+      <div class="toolbar">
+        <h2 id="comment-count">评论</h2>
+        <div role="group" aria-label="评论排序">
+          <button id="hot" aria-pressed="true">最热</button>
+          <button id="newest" aria-pressed="false">最新</button>
+        </div>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div id="comments"></div>
+      <button id="more" class="more" hidden>加载更多评论</button>
+    </section>
+  </main>
+</body>
+</html>

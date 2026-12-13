@@ -4,7 +4,10 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 
 function req(url, options = {}) {
-  if (/\/x\/v2\/reply\//.test(url)) assert.ok(!options.headers?.Cookie,'comments must omit cookies');
+  if (/\/x\/v2\/reply\//.test(url)) {
+    assert.ok(!options.headers?.Cookie,'comments must omit cookies');
+    assert.equal(options.cookies,false,'comments must disable the runtime cookie store');
+  }
   const args=['--silent','--show-error','--fail','--max-time','18','--retry','1'];
   for (const [key,value] of Object.entries(options.headers || {})) args.push('-H',key+': '+value);
   args.push(url);
@@ -24,7 +27,7 @@ const main=JSON.parse(fs.readFileSync(new URL('./tvbox.json',import.meta.url),'u
 assert.deepEqual(main.sites.find(v=>v.key==='builtin.bilibili'),config.sites[0]);
 console.log('PASS native Bilibili identity, in-process runtime, no account injection');
 const headers={'User-Agent':'Mozilla/5.0',Referer:'https://www.bilibili.com/'};
-function api(path) { const r=JSON.parse(req('https://api.bilibili.com'+path,{headers}).content);assert.equal(r.code,0,r.message);return r.data; }
+function api(path) { const r=JSON.parse(req('https://api.bilibili.com'+path,{headers,...(path.startsWith('/x/v2/reply/')?{cookies:false}:{})}).content);assert.equal(r.code,0,r.message);return r.data; }
 const view=api('/x/web-interface/view?bvid=BV1rpWjevEip');
 const path='/x/v2/reply/main?type=1&oid='+view.aid+'&mode=3&ps=20';
 const first=api(path),second=api(path+'&next='+first.cursor.next);
