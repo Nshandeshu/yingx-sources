@@ -33,7 +33,7 @@ let first;
 for (const t of s.home().class) {
   const page = s.category(t.type_id,1);
   assert.ok(page.list.length, t.type_name);
-  assert.ok(page.list.every(v => /^BV/.test(v.vod_id) && v.vod_name && /^https:/.test(v.vod_pic)));
+  assert.ok(page.list.every(v => (/^BV/.test(v.vod_id) || v.vod_tag==='folder' && /^comments_BV/.test(v.vod_id)) && v.vod_name && /^https:/.test(v.vod_pic)));
   if (t.type_id === 'popular') first = page;
   console.log('PASS category:',t.type_name,page.list.length);
 }
@@ -49,7 +49,7 @@ assert.equal(s.search('',false,1).list.length,0);
 console.log('PASS home, popular pagination and signed Chinese search pagination');
 const details = [s.detail(first.list[0].vod_id).list[0]];
 const multiSearch = s.search('Python 零基础 全集',false,1);
-for (const item of multiSearch.list.slice(0,6)) {
+for (const item of multiSearch.list.filter(v=>/^BV/.test(v.vod_id)).slice(0,6)) {
   const detail = s.detail(item.vod_id).list[0];
   if (detail.vod_play_url.split('$$$')[0].split('#').length > 1) { details.push(detail); break; }
 }

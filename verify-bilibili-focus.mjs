@@ -38,15 +38,18 @@ assert.ok(children.replies.length);
 assert.equal(children.page.num,2);
 console.log('PASS anonymous main comment pages and child reply page 2:',first.replies.length,second.replies.length,children.replies.length);
 s.init({cookie:'buvid3=do-not-send-to-comments'});
+const visible=s.homeVod().list.find(v=>v.vod_tag==='folder' && /^comments_BV/.test(v.vod_id));
+assert.ok(visible,'home must expose a comment folder');
 const mainComments=s.category('comments_BV1rpWjevEip_3',1);
 const moreComments=s.category('comments_BV1rpWjevEip_3',2);
 assert.ok(mainComments.pagecount>1);
-assert.notEqual(mainComments.list[0].vod_id,moreComments.list[0].vod_id);
+assert.notEqual(mainComments.list.find(v=>v.vod_id.startsWith('comment_')).vod_id,moreComments.list.find(v=>v.vod_id.startsWith('comment_')).vod_id);
 const comment=mainComments.list.find(v=>v.vod_tag_ids && JSON.parse(decodeURIComponent(v.vod_id.slice(8))).count>20);
 assert.ok(comment);
 const fullComment=s.detail(comment.vod_id).list[0];
 assert.ok(fullComment.vod_content.length);
 const replyCategory=comment.vod_tag_ids.split(':')[1];
+assert.ok(mainComments.list.some(v=>v.vod_tag==='folder' && v.vod_id===replyCategory),'replies need a direct folder entry');
 const replyPage=s.category(replyCategory,2);
 assert.ok(replyPage.list.length);
 console.log('PASS source comment navigation, full text and child page 2 with source Cookie excluded');
@@ -57,6 +60,34 @@ for (const id of ids) {
   const detail=s.detail(id).list[0];
   const token=detail.vod_play_url.split('$$$')[0].split('#')[0].split('$')[1];
   const p=s.play('',token);
+  const feed=new URL(p.danmaku);
+  assert.equal(feed.searchParams.get('oid'),token.split('_')[1]);
+  assert.equal(feed.pathname,'/x/v2/dm/web/seg.so');
+  if (id===ids[0]) {
+    const binary=spawnSync('curl',['--silent','--show-error','--fail','--max-time','20','--compressed','-H','Referer: https://www.bilibili.com/',p.danmaku+'&segment_index=1'],{timeout:25000,maxBuffer:8000000});
+    assert.equal(binary.status,0,String(binary.stderr));
+    // Decode exactly the fields Yingx's BilibiliDanmaku parser consumes.
+    function fields(buf) {
+      let at=0;
+      function integer() { let n=0n,shift=0n;for(let i=0;i<10;i++){assert.ok(at<buf.length);const b=buf[at++];n|=BigInt(b&127)<<shift;if(!(b&128))return n;shift+=7n;}throw new Error('invalid varint'); }
+      const out=[];
+      while(at<buf.length) {
+        const tag=Number(integer()),wire=tag&7;let value;
+        if(wire===0)value=integer();
+        else if(wire===2){const len=Number(integer());value=buf.subarray(at,at+len);at+=len;}
+        else if(wire===1)at+=8;
+        else if(wire===5)at+=4;
+        else throw new Error('invalid protobuf wire');
+        assert.ok(at<=buf.length);
+        out.push([tag>>>3,value]);
+      }
+      return out;
+    }
+    const danmaku=fields(binary.stdout).filter(([key,v])=>key===1 && Buffer.isBuffer(v)).map(([,v])=>Object.fromEntries(fields(v))).filter(v=>Number(v[3])>=1 && Number(v[3])<=6 && v[7]?.toString('utf8'));
+    assert.ok(danmaku.length,'no renderable timed danmaku');
+    assert.ok(danmaku.some(v=>Number(v[2])>=0));
+    console.log('PASS real per-part danmaku protobuf:',danmaku.length,'renderable entries');
+  }
   const qualities=[...new Set(Array.from(p.dash.video,v=>v.id))];
   assert.ok(qualities.length);
   const fullHD=p.dash.video.find(v=>v.id===80 && Math.max(v.width,v.height)>=1920 && Math.min(v.width,v.height)>=1080);

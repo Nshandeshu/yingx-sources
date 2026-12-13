@@ -12,6 +12,7 @@ const PLAYER_DEVICE = {
   dm_img_inter: '{"ds":[],"wh":[0,0,0],"of":[0,0,0]}'
 };
 let cookie = '', mixinKey = '', mixinAt = 0;
+const commentPages = new Map();
 function md5(text) {
   const bytes = [], encoded = encodeURIComponent(text);
   for (let i = 0; i < encoded.length; i++) {
@@ -81,7 +82,10 @@ const picture = u => String(u || '').replace(/^\/\//,'https://').replace(/^http:
 const pageNumber = pg => Math.max(1, parseInt(pg,10) || 1);
 const isBvid = v => /^BV[0-9A-Za-z]{10}$/.test(String(v));
 function card(v) { return { vod_id: v.bvid, vod_name: clean(v.title), vod_pic: picture(v.pic), vod_remarks: clean(v.owner?.name || v.author || ''), vod_class: '全部评论,最新评论', vod_tag_ids: '全部评论:comments_'+v.bvid+'_3,最新评论:comments_'+v.bvid+'_2' }; }
-function list(items) { return (items || []).filter(v => isBvid(v.bvid) && clean(v.title)).map(card); }
+function folder(id, name, pic, remarks) { return { vod_id:id,vod_name:name,vod_pic:pic || '',vod_remarks:remarks || '',vod_tag:'folder' }; }
+function list(items) {
+  return (items || []).filter(v => isBvid(v.bvid) && clean(v.title)).flatMap(v => [card(v), folder('comments_'+v.bvid+'_3','评论 · '+clean(v.title),picture(v.pic),'免登录评论 · 点击进入')]);
+}
 function commentCard(r, aid) {
   const text = String(r.content?.message || '');
   const name = String(r.member?.uname || '匿名用户');
@@ -96,17 +100,36 @@ function comments(tid, pg) {
   const main = /^comments_(BV[0-9A-Za-z]{10})_([23])$/.exec(tid);
   const child = /^replies_(\d{1,20})_(\d{1,20})$/.exec(tid);
   if (main) {
-    const aid = data('/x/web-interface/view?bvid=' + main[1]).aid;
-    const d = data('/x/v2/reply/main?type=1&oid='+aid+'&mode='+main[2]+'&ps=20'+(p>1?'&next='+p:''), true);
+    if (!commentPages.has(tid)) {
+      if (commentPages.size >= 16) commentPages.delete(commentPages.keys().next().value);
+      commentPages.set(tid, { aid:data('/x/web-interface/view?bvid=' + main[1]).aid, cursors:{1:null} });
+    }
+    const state = commentPages.get(tid), aid = state.aid;
+    if (p === 1) state.cursors = {1:null};
+    // The API's cursor is not necessarily the next page number.
+    if (!(p in state.cursors)) throw new Error('bilibili：请从评论第一页继续加载');
+    const cursor = state.cursors[p];
+    const d = data('/x/v2/reply/main?type=1&oid='+aid+'&mode='+main[2]+'&ps=20'+(cursor!=null?'&next='+encodeURIComponent(cursor):''), true);
     const rows = [...(p===1 ? d.top_replies || [] : []), ...(d.replies || [])];
     const seen = new Set();
-    return { list: rows.filter(r=>!seen.has(String(r.rpid)) && seen.add(String(r.rpid))).map(r=>commentCard(r,aid)), page:p, pagecount: d.cursor?.is_end || !rows.length ? p : p+1 };
+    const next = d.cursor?.next;
+    const more = !d.cursor?.is_end && rows.length && next!=null && String(next)!==String(cursor);
+    if (more) state.cursors[p+1] = next;
+    const entries = commentRows(rows.filter(r=>!seen.has(String(r.rpid)) && seen.add(String(r.rpid))),aid);
+    if (p === 1) entries.unshift(folder('comments_'+main[1]+'_'+(main[2]==='3'?'2':'3'),main[2]==='3'?'切换最新评论':'切换热门评论','','网站可能仅开放精选排序'));
+    return { list:entries, page:p, pagecount:more?p+1:p };
   }
   if (child) {
     const d = data('/x/v2/reply/reply?type=1&oid='+child[1]+'&root='+child[2]+'&pn='+p+'&ps=20', true);
-    return { list: (d.replies || []).map(r=>commentCard(r,child[1])), page:p, pagecount:Math.max(1,Math.ceil((Number(d.page?.count)||0)/20)) };
+    return { list:commentRows(d.replies || [],child[1],false), page:p, pagecount:Math.max(1,Math.ceil((Number(d.page?.count)||0)/20)) };
   }
   throw new Error('bilibili：无效评论编号');
+}
+function commentRows(rows, aid, includeReplies = true) {
+  return rows.flatMap(r => {
+    const item = commentCard(r,aid);
+    return includeReplies && Number(r.rcount)>0 ? [item, folder('replies_'+aid+'_'+r.rpid,'楼中楼 · '+String(r.member?.uname || '匿名用户'),picture(r.member?.avatar),r.rcount+' 条回复 · 点击进入')] : [item];
+  });
 }
 function category(tid, pg) {
   if (/^(comments_|replies_)/.test(String(tid))) return comments(String(tid),pg);
@@ -116,8 +139,8 @@ function category(tid, pg) {
     const d = data('/x/web-interface/popular?ps=20&pn=' + p);
     return { list: list(d.list), page: p, pagecount: d.no_more || !d.list?.length ? p : p+1 };
   }
-  const all = list(data('/x/web-interface/ranking/v2?rid=' + tid + '&type=all').list);
-  return { list: all.slice((p-1)*20,p*20), page: p, pagecount: Math.max(1,Math.ceil(all.length/20)), total: all.length, limit: 20 };
+  const all = (data('/x/web-interface/ranking/v2?rid=' + tid + '&type=all').list || []).filter(v=>isBvid(v.bvid) && clean(v.title));
+  return { list:list(all.slice((p-1)*20,p*20)), page:p, pagecount:Math.max(1,Math.ceil(all.length/20)), total:all.length, limit:20 };
 }
 function representation(v, labels) {
   const urls = [v.base_url || v.baseUrl, ...(v.backup_url || v.backupUrl || [])].filter(u => /^https?:\/\//.test(u || ''));
@@ -130,6 +153,7 @@ export default {
     let options = ext;
     if (typeof ext === 'string') { try { options = JSON.parse(ext); } catch { options = {}; } }
     cookie = String(options?.cookie || ''); mixinKey = ''; mixinAt = 0;
+    commentPages.clear();
   },
   home() { return { class: TYPES.map(([type_id,type_name]) => ({ type_id,type_name })) }; },
   homeVod() { return category('popular',1); },
@@ -168,8 +192,9 @@ export default {
     const video = (d.dash?.video || []).filter(v => Number(v.id) <= 80).map(v => representation(v,labels)).filter(valid).sort((a,b) => b.id-a.id || Number(!a.codecs.startsWith('avc1'))-Number(!b.codecs.startsWith('avc1')));
     const audio = (d.dash?.audio || []).map(v => representation(v,{})).filter(valid).sort((a,b) => b.bandwidth-a.bandwidth);
     const duration = Number(d.timelength)/1000 || Number(d.dash?.duration)||0;
-    if (video.length && audio.length) return { parse:0,url:video[0].urls[0],header:HEADERS,dash:{ video,audio,duration },duration };
-    if (d.durl?.length === 1 && /mp4/i.test(d.format || '') && /^https?:\/\//.test(d.durl[0].url)) return { parse:0,url:d.durl[0].url,header:HEADERS,duration };
+    const danmaku = API+'/x/v2/dm/web/seg.so?type=1&oid='+cid;
+    if (video.length && audio.length) return { parse:0,url:video[0].urls[0],header:HEADERS,dash:{ video,audio,duration },duration,danmaku };
+    if (d.durl?.length === 1 && /mp4/i.test(d.format || '') && /^https?:\/\//.test(d.durl[0].url)) return { parse:0,url:d.durl[0].url,header:HEADERS,duration,danmaku };
     throw new Error('bilibili：未返回可用音视频流，请稍后再试');
   }
 };

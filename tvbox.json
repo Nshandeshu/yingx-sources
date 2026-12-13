@@ -40,7 +40,7 @@
       "key": "bilibili",
       "name": "bilibili · 试用",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/Nshandeshu/yingx-sources/main/bilibili.js",
+      "api": "https://raw.githubusercontent.com/Nshandeshu/yingx-sources/main/bilibili.js?v=20261213-danmaku-comments",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 0
@@ -49,7 +49,7 @@
       "key": "builtin.bilibili",
       "name": "bilibili · 评论版",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/Nshandeshu/yingx-sources/main/bilibili.js",
+      "api": "https://raw.githubusercontent.com/Nshandeshu/yingx-sources/main/bilibili.js?v=20261213-danmaku-comments",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 0,
