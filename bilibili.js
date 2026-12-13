@@ -84,8 +84,10 @@ const isBvid = v => /^BV[0-9A-Za-z]{10}$/.test(String(v));
 function card(v) { return { vod_id: v.bvid, vod_name: clean(v.title), vod_pic: picture(v.pic), vod_remarks: clean(v.owner?.name || v.author || ''), vod_class: '全部评论,最新评论', vod_tag_ids: '全部评论:comments_'+v.bvid+'_3,最新评论:comments_'+v.bvid+'_2' }; }
 function folder(id, name, pic, remarks) { return { vod_id:id,vod_name:name,vod_pic:pic || '',vod_remarks:remarks || '',vod_tag:'folder' }; }
 function list(items) {
-  return (items || []).filter(v => isBvid(v.bvid) && clean(v.title)).flatMap(v => [card(v), folder('comments_'+v.bvid+'_3','评论 · '+clean(v.title),picture(v.pic),'免登录评论 · 点击进入')]);
+  return (items || []).filter(v => isBvid(v.bvid) && clean(v.title)).map(card);
 }
+// Yingx renders TVBox credit links as buttons below a generic video's title.
+function categoryLink(id, name) { return '[a=cr:'+JSON.stringify({id,name})+'/]'+name+'[/a]'; }
 function commentCard(r, aid) {
   const text = String(r.content?.message || '');
   const name = String(r.member?.uname || '匿名用户');
@@ -169,7 +171,7 @@ export default {
     if (String(value).startsWith('comment_')) {
       const r = JSON.parse(decodeURIComponent(String(value).slice(8)));
       if (!/^\d{1,20}$/.test(r.aid) || !/^\d{1,20}$/.test(r.root)) throw new Error('bilibili：无效评论编号');
-      return { list: [{ vod_id:value,vod_name:r.name,vod_pic:r.pic,vod_content:r.content,...(r.count ? { vod_class:'楼中楼',vod_tag_ids:'楼中楼:replies_'+r.aid+'_'+r.root } : {}) }] };
+      return { list: [{ vod_id:value,vod_name:r.name,vod_pic:r.pic,vod_content:r.content,...(r.count ? { vod_director:categoryLink('replies_'+r.aid+'_'+r.root,'楼中楼'),vod_class:'楼中楼',vod_tag_ids:'楼中楼:replies_'+r.aid+'_'+r.root } : {}) }] };
     }
     if (!isBvid(value)) throw new Error('bilibili：无效 BV 编号');
     const d = data('/x/web-interface/view?bvid=' + value);
@@ -179,7 +181,7 @@ export default {
     if (collection.length > 1) groups.push({ name: 'bilibili · ' + label(d.ugc_season.title || '合集'), episodes: collection.map(e => episode(e.aid,e.cid || e.pages?.[0]?.cid,e.title || e.aid)).filter(Boolean) });
     const available = groups.filter(g => g.episodes.length);
     if (!available.length) throw new Error('bilibili：未取得可播放分P');
-    return { list: [{ ...card(d), vod_content: clean(d.desc), vod_actor: clean(d.owner?.name), vod_year: d.pubdate ? String(new Date(d.pubdate*1000).getFullYear()) : '', type_name: clean(d.tname), vod_play_from: available.map(g => g.name).join('$$$'), vod_play_url: available.map(g => g.episodes.join('#')).join('$$$') }] };
+    return { list: [{ ...card(d), vod_content: clean(d.desc), vod_director:categoryLink('comments_'+d.bvid+'_3','全部评论')+categoryLink('comments_'+d.bvid+'_2','最新评论'), vod_actor: clean(d.owner?.name), vod_year: d.pubdate ? String(new Date(d.pubdate*1000).getFullYear()) : '', type_name: clean(d.tname), vod_play_from: available.map(g => g.name).join('$$$'), vod_play_url: available.map(g => g.episodes.join('#')).join('$$$') }] };
   },
   play(flag, address) {
     if (!/^\d{1,20}_\d{1,20}$/.test(String(address))) throw new Error('bilibili：无效播放编号');

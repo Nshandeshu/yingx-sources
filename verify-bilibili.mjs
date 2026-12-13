@@ -33,7 +33,7 @@ let first;
 for (const t of s.home().class) {
   const page = s.category(t.type_id,1);
   assert.ok(page.list.length, t.type_name);
-  assert.ok(page.list.every(v => (/^BV/.test(v.vod_id) || v.vod_tag==='folder' && /^comments_BV/.test(v.vod_id)) && v.vod_name && /^https:/.test(v.vod_pic)));
+  assert.ok(page.list.every(v => /^BV/.test(v.vod_id) && v.vod_name && /^https:/.test(v.vod_pic)));
   if (t.type_id === 'popular') first = page;
   console.log('PASS category:',t.type_name,page.list.length);
 }

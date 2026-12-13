@@ -14,11 +14,11 @@
 
 这份 JSON 包含 jingpai、flixflop、dandanzan、freeok 和 bilibili。需要与现有订阅合并时，将其中站点对象添加到原配置的 `sites` 数组即可。
 
-`bilibili.js` 接入 B 站公开 UGC 视频，支持热门、全站榜和八个分区榜，中文搜索及分页、分 P、合集和 DASH 音视频。参考 beefreely 3.0.2 保留的网页播放器请求参数，补齐四个 `dm_*` 字段后，已在三个样例取得免登录真实 1080P 视频流；使用 WBI 签名和网站分配的游客标识，不依赖浏览器、登录账号或额外 JS 库。源提供视频评论目录，无 Cookie 请求评论，支持分页、全文和楼中楼，避免原生评论自动附加游客 Cookie 后提前结束；已有“bilibili · 试用”保留，也新增“bilibili · 评论版”。具体操作与独立订阅见 [bilibili-notes.md](bilibili-notes.md)。付费番剧、直播和网页弹窗功能未接入。运行 `node verify-bilibili-focus.mjs` 验证真实 1080P、音视频数据和源内评论分页；`node verify-bilibili.mjs` 验证分类与搜索等功能。影匣中的画面、声音、拖动和评论交互仍需 App 测试。
+`bilibili.js` 接入 B 站公开 UGC 视频，支持热门、全站榜和八个分区榜，中文搜索及分页、分 P、合集和 DASH 音视频。参考 beefreely 3.0.2 保留的网页播放器请求参数，补齐四个 `dm_*` 字段后，已在三个样例取得免登录真实 1080P 视频流；使用 WBI 签名和网站分配的游客标识，不依赖浏览器、登录账号或额外 JS 库。“bilibili · 试用”在视频详情内提供评论链接，无 Cookie 请求评论，支持分页、全文和楼中楼，避免原生评论自动附加游客 Cookie 后提前结束；已有“bilibili · 评论版”保留。具体操作见 [bilibili-notes.md](bilibili-notes.md)。付费番剧、直播和网页弹窗功能未接入。运行 `node verify-bilibili-focus.mjs` 验证真实 1080P、音视频数据和源内评论分页；`node verify-bilibili.mjs` 验证分类与搜索等功能。新的详情评论入口仍需 App 测试。
 
 bilibili 游客搜索可能返回 `v_voucher` 验证要求。验证中同一查询曾成功返回分页结果，也曾触发验证；源遇到此响应会明确提示稍后再试，不将其当作空结果。此限制来自网站，游客模式无法保证持续可搜索。
 
-bilibili 播放结果已加入当前分 P 的 `danmaku` 地址，联网样例解出 110 条普通弹幕；播放器需开启弹幕。视频列表中新增“评论 · 视频标题”目录，评论旁新增“楼中楼”目录，支持全文与分页，避免部分 B 站专用详情页隐藏标签后找不到入口。运行 `node verify-bilibili-navigation.mjs` 检查目录导航、服务器评论游标和分 P 弹幕关联；`node verify-bilibili-focus.mjs` 同时验证真实弹幕数据与 1080P。弹幕屏幕显示、目录操作和评论布局仍需真机验证。
+bilibili 用户已确认真机画质和弹幕正常。列表每个视频只显示一张卡片；选择 **“bilibili · 试用”**，进入视频后在标题下方的资料链接行点击“全部评论 / 最新评论”，支持全文、分页和楼中楼。该行使用 App 的资料链接控件，可能带有“导演”标题。“bilibili · 评论版”的专用页面不展示这些链接，原生评论仍由 App 管理。运行 `node verify-bilibili-navigation.mjs` 检查列表不重复、详情评论链接、服务器游标和分 P 弹幕关联；`node verify-bilibili-focus.mjs` 同时验证真实弹幕数据与 1080P。新入口布局和操作仍需真机验证。
 
 `freeok.js` 使用 FreeOK 的目录、四分类、分页、中文搜索和影片资料，通过详情页提供的 qinghe 链接获取备用选集。仅提供已适配的直连 HLS 和公开分享页线路，不含需要外部解析的腾讯、优酷等线路。没有 qinghe 链接或直连备用线路的影片会提示换片或换源，因此不能保证目录中的每部影片可播。FreeOK 当前 HTTPS 证书过期，目录暂使用 `http://freeok.day`，内容传输不加密；qinghe 页面和视频链接使用 HTTPS。播放时重新获取链接。运行 `node verify-freeok.mjs` 验证此源。
 
