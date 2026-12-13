@@ -13,6 +13,9 @@ const PLAYER_DEVICE = {
 };
 let cookie = '', mixinKey = '', mixinAt = 0;
 const commentPages = new Map();
+const COMMENT_STYLE = { type: 'rect', ratio: 2 };
+// A transparent cover removes oversized avatars; the client still reserves a short cover area.
+const COMMENT_COVER = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=';
 function md5(text) {
   const bytes = [], encoded = encodeURIComponent(text);
   for (let i = 0; i < encoded.length; i++) {
@@ -44,15 +47,15 @@ function md5(text) {
   }
   return state.map(v => [0,1,2,3].map(i => ((v >>> (i*8)) & 255).toString(16).padStart(2,'0')).join('')).join('');
 }
-function json(path, anonymous = false) {
-  const r = globalThis.req(API + path, { headers: { ...HEADERS, ...(anonymous ? { Cookie: '' } : cookie ? { Cookie: cookie } : {}) }, ...(anonymous ? { cookies: false } : {}), timeout: 15000 });
+function json(path, anonymous = false, timeout = 15000) {
+  const r = globalThis.req(API + path, { headers: { ...HEADERS, ...(anonymous ? { Cookie: '' } : cookie ? { Cookie: cookie } : {}) }, ...(anonymous ? { cookies: false } : {}), timeout });
   if (r.code !== 200 || !r.content) throw new Error('bilibili：请求失败（HTTP ' + r.code + '），请稍后再试');
   let data;
   try { data = JSON.parse(r.content); } catch { throw new Error('bilibili：接口未返回 JSON'); }
   return data;
 }
-function data(path, anonymous = false) {
-  const r = json(path, anonymous);
+function data(path, anonymous = false, timeout = 15000) {
+  const r = json(path, anonymous, timeout);
   if (r.code !== 0 || r.data == null) throw new Error('bilibili：' + (r.message || '接口数据异常') + '（' + r.code + '）');
   if (r.data.v_voucher) throw new Error('bilibili：请求需要网站验证，请稍后再试');
   return r.data;
@@ -88,14 +91,33 @@ function list(items) {
 }
 // Yingx renders TVBox credit links as buttons below a generic video's title.
 function categoryLink(id, name) { return '[a=cr:'+JSON.stringify({id,name})+'/]'+name+'[/a]'; }
+function uniqueComments(rows) {
+  const seen = new Set();
+  return rows.filter(r => !seen.has(String(r.rpid)) && seen.add(String(r.rpid)));
+}
+function commentText(r) {
+  const date = r.ctime ? new Date(r.ctime * 1000).toISOString().slice(0,10) : '';
+  return String(r.member?.uname || '匿名用户') + (date ? ' · ' + date : '') + '\n' + String(r.content?.message || '') + '\n赞 ' + (Number(r.like)||0) + ' · 回复 ' + (Number(r.rcount)||0);
+}
+function commentPreview(aid) {
+  try {
+    const d = data('/x/v2/reply/main?type=1&oid='+aid+'&mode=3&ps=20', true, 5000);
+    const rows = uniqueComments([...(d.top_replies || []), ...(d.replies || [])]);
+    const text = rows.map(r => commentText(r) + (r.replies?.length ? '\n' + uniqueComments(r.replies).map(reply => '↳ ' + commentText(reply)).join('\n\n') : '')).join('\n\n────────\n\n');
+    return '\n\n—— 评论预览 ——\n' + (text || '暂无公开评论') + '\n\n更多评论及楼中楼：点击标题下方“全部评论 / 最新评论”。';
+  } catch {
+    // An optional preview must never prevent video details or playback from opening.
+    return '\n\n—— 评论预览 ——\n评论暂未加载，可点击标题下方“全部评论 / 最新评论”重试。';
+  }
+}
 function commentCard(r, aid) {
   const text = String(r.content?.message || '');
   const name = String(r.member?.uname || '匿名用户');
   const root = String(r.root || r.rpid);
   const count = Number(r.rcount) || 0;
-  const content = name + '\n' + text + '\n\n赞 ' + (Number(r.like)||0) + ' · 回复 ' + count;
-  const payload = { name, content, pic: picture(r.member?.avatar), aid: String(aid), root, count };
-  return { vod_id: 'comment_' + encodeURIComponent(JSON.stringify(payload)), vod_name: name + '：' + text, vod_pic: payload.pic, vod_content: content, vod_remarks: '赞 ' + (Number(r.like)||0) + ' · 回复 ' + count, ...(count ? { vod_class: '楼中楼', vod_tag_ids: '楼中楼:replies_'+aid+'_'+root } : {}) };
+  const content = commentText(r);
+  const payload = { name, content, pic: COMMENT_COVER, aid: String(aid), root, count };
+  return { vod_id: 'comment_' + encodeURIComponent(JSON.stringify(payload)), vod_name: name + '：' + text, vod_pic: payload.pic, vod_content: content, vod_remarks: '赞 ' + (Number(r.like)||0) + ' · 回复 ' + count + ' · 点开全文', ...(count ? { vod_class: '楼中楼', vod_tag_ids: '楼中楼:replies_'+aid+'_'+root } : {}) };
 }
 function comments(tid, pg) {
   const p = pageNumber(pg);
@@ -113,26 +135,20 @@ function comments(tid, pg) {
     const cursor = state.cursors[p];
     const d = data('/x/v2/reply/main?type=1&oid='+aid+'&mode='+main[2]+'&ps=20'+(cursor!=null?'&next='+encodeURIComponent(cursor):''), true);
     const rows = [...(p===1 ? d.top_replies || [] : []), ...(d.replies || [])];
-    const seen = new Set();
     const next = d.cursor?.next;
     const more = !d.cursor?.is_end && rows.length && next!=null && String(next)!==String(cursor);
     if (more) state.cursors[p+1] = next;
-    const entries = commentRows(rows.filter(r=>!seen.has(String(r.rpid)) && seen.add(String(r.rpid))),aid);
-    if (p === 1) entries.unshift(folder('comments_'+main[1]+'_'+(main[2]==='3'?'2':'3'),main[2]==='3'?'切换最新评论':'切换热门评论','','网站可能仅开放精选排序'));
-    return { list:entries, page:p, pagecount:more?p+1:p };
+    const entries = commentRows(uniqueComments(rows),aid);
+    if (p === 1) entries.unshift(folder('comments_'+main[1]+'_'+(main[2]==='3'?'2':'3'),main[2]==='3'?'切换最新评论':'切换热门评论',COMMENT_COVER,'排序 · 网站可能仅开放精选'));
+    return { list:entries, style:COMMENT_STYLE, page:p, pagecount:more?p+1:p };
   }
   if (child) {
     const d = data('/x/v2/reply/reply?type=1&oid='+child[1]+'&root='+child[2]+'&pn='+p+'&ps=20', true);
-    return { list:commentRows(d.replies || [],child[1],false), page:p, pagecount:Math.max(1,Math.ceil((Number(d.page?.count)||0)/20)) };
+    return { list:commentRows(uniqueComments(d.replies || []),child[1]), style:COMMENT_STYLE, page:p, pagecount:Math.max(1,Math.ceil((Number(d.page?.count)||0)/20)) };
   }
   throw new Error('bilibili：无效评论编号');
 }
-function commentRows(rows, aid, includeReplies = true) {
-  return rows.flatMap(r => {
-    const item = commentCard(r,aid);
-    return includeReplies && Number(r.rcount)>0 ? [item, folder('replies_'+aid+'_'+r.rpid,'楼中楼 · '+String(r.member?.uname || '匿名用户'),picture(r.member?.avatar),r.rcount+' 条回复 · 点击进入')] : [item];
-  });
-}
+function commentRows(rows, aid) { return rows.map(r => commentCard(r,aid)); }
 function category(tid, pg) {
   if (/^(comments_|replies_)/.test(String(tid))) return comments(String(tid),pg);
   const p = pageNumber(pg);
@@ -181,7 +197,7 @@ export default {
     if (collection.length > 1) groups.push({ name: 'bilibili · ' + label(d.ugc_season.title || '合集'), episodes: collection.map(e => episode(e.aid,e.cid || e.pages?.[0]?.cid,e.title || e.aid)).filter(Boolean) });
     const available = groups.filter(g => g.episodes.length);
     if (!available.length) throw new Error('bilibili：未取得可播放分P');
-    return { list: [{ ...card(d), vod_content: clean(d.desc), vod_director:categoryLink('comments_'+d.bvid+'_3','全部评论')+categoryLink('comments_'+d.bvid+'_2','最新评论'), vod_actor: clean(d.owner?.name), vod_year: d.pubdate ? String(new Date(d.pubdate*1000).getFullYear()) : '', type_name: clean(d.tname), vod_play_from: available.map(g => g.name).join('$$$'), vod_play_url: available.map(g => g.episodes.join('#')).join('$$$') }] };
+    return { list: [{ ...card(d), vod_content: clean(d.desc) + commentPreview(d.aid), vod_director:categoryLink('comments_'+d.bvid+'_3','全部评论')+categoryLink('comments_'+d.bvid+'_2','最新评论'), vod_actor: clean(d.owner?.name), vod_year: d.pubdate ? String(new Date(d.pubdate*1000).getFullYear()) : '', type_name: clean(d.tname), vod_play_from: available.map(g => g.name).join('$$$'), vod_play_url: available.map(g => g.episodes.join('#')).join('$$$') }] };
   },
   play(flag, address) {
     if (!/^\d{1,20}_\d{1,20}$/.test(String(address))) throw new Error('bilibili：无效播放编号');
