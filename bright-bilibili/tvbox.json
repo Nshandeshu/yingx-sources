@@ -1,9 +1,8 @@
 {
-  "yingxia": { "version": 1, "kind": "built-in sources" },
   "sites": [
     {
       "key": "builtin.bilibili",
-      "name": "Bilibili",
+      "name": "Bilibili Bright",
       "type": 3,
       "api": "./bili.js",
       "searchable": 1,
@@ -11,8 +10,6 @@
       "filterable": 1,
       "ext": { "builtin": true },
       "yingxia": {
-        "builtin": true,
-        "names": { "en": "Bilibili", "zh-Hans": "哔哩哔哩", "zh-Hant": "嗶哩嗶哩", "ja": "ビリビリ" },
         "account": "bilibili",
         "mark": "bilibili",
         "danmaku": true,
