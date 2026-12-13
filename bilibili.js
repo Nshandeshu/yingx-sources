@@ -102,24 +102,24 @@ function commentMeta(r, includeReplies = true) {
   return [date, '赞 ' + (Number(r.like)||0), ...(includeReplies && Number(r.rcount)>0 ? [r.rcount + ' 条回复'] : [])].filter(Boolean).join('  ·  ');
 }
 function commentText(r) {
-  return String(r.member?.uname || '匿名用户') + '\n' + String(r.content?.message || '') + '\n' + commentMeta(r);
+  return '【' + String(r.member?.uname || '匿名用户') + '】\n' + String(r.content?.message || '') + '\n' + commentMeta(r);
 }
 function previewThread(r) {
   const replies = uniqueComments(r.replies || []);
   const blocks = [commentText(r)];
   for (const reply of replies) {
-    const text = String(reply.member?.uname || '匿名用户') + '：' + String(reply.content?.message || '') + '\n' + commentMeta(reply, false);
+    const text = '【' + String(reply.member?.uname || '匿名用户') + '】\n' + String(reply.content?.message || '') + '\n' + commentMeta(reply, false);
     // Prefix every line: ordinary indentation is removed by the app.
     blocks.push(text.split(/\r?\n/).map(line => '│ ' + line).join('\n'));
   }
   if (Number(r.rcount) > replies.length) blocks.push('│ 共 ' + r.rcount + ' 条回复 · 其余见评论全文页的“楼中楼”');
-  return blocks.join(COMMENT_GAP);
+  return blocks.join('\n');
 }
 function commentPreview(aid) {
   try {
     const d = data('/x/v2/reply/main?type=1&oid='+aid+'&mode=3&ps=20', true, 5000);
     const rows = uniqueComments([...(d.top_replies || []), ...(d.replies || [])]);
-    const text = rows.map(previewThread).join(COMMENT_GAP + '\u200b\n');
+    const text = rows.map(previewThread).join(COMMENT_GAP);
     return COMMENT_GAP + '【评论预览 · 最热】' + COMMENT_GAP + (text || '暂无公开评论') + COMMENT_GAP + '继续阅读：标题下方“全部评论 / 最新评论”。\n查看回复：点开目录中的评论，再进入“楼中楼”。';
   } catch {
     // An optional preview must never prevent video details or playback from opening.
