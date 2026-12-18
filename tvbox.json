@@ -28,15 +28,6 @@
       "filterable": 0
     },
     {
-      "key": "freeok",
-      "name": "freeok · 试用",
-      "type": 3,
-      "api": "https://raw.githubusercontent.com/Nshandeshu/yingx-sources/main/freeok.js",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 0
-    },
-    {
       "key": "bilibili",
       "name": "bilibili · 试用",
       "type": 3,
